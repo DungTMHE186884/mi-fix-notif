@@ -1,40 +1,142 @@
-echo =================
-echo B list
-echo =================
+# Runs on the phone (see fast-tweak.cmd). Must keep LF line endings.
 
-pm list packages -e -3 | grep -E "zalo|zing|zalopay|facebook|orca|messenger|gm|gmail|google|gsf|drive|photos|gemini|micts|telegram|instagram|ugc|discord|whatsapp|chrome|twitter|reddit|outlook|calendar|wallet|mbmobile|tpb" | sed -e "s/^package://" >/data/local/tmp/b.txt
+dir="${MI_FIX_DIR:-/data/local/tmp}"
+backup="$dir/mi-fix-notif.backup"
+failed=0
 
-wlist="com.google.android.gms;"
-wl2=""
-for word in $(cat /data/local/tmp/b.txt); do 
-    wlist="$wlist$word;"
-    wl2="$wl2$word,"
+# Every setting changed below, so that restore.txt can put it back.
+keys="
+system millet_white
+system rt_pkg_white_list
+global meeting_optimization_white_list_pkg_name
+secure miui_optimization
+secure sync_on_wifi_only
+system background_power_saving_enable
+system deviceLevelList
+system power_center_wakeup_notification
+system wakeup_for_keyguard_notification
+system vibrate_in_normal
+system vibrate_when_ringing
+"
+
+# Keep the first backup: on a second run the current values are already ours.
+save_backup() {
+    if [ -f "$backup" ]; then
+        echo "Keeping existing backup: $backup"
+        return 0
+    fi
+    rm -f "$backup.tmp"
+    set -- $keys
+    while [ $# -ge 2 ]; do
+        value=$(cmd settings get "$1" "$2") || return 1
+        echo "$1 $2 $value" >>"$backup.tmp" || return 1
+        shift 2
+    done
+    mv "$backup.tmp" "$backup" || return 1
+    echo "Saved backup: $backup"
+}
+
+# Write a setting, then read it back to make sure it was applied.
+put() {
+    cmd settings put "$1" "$2" "$3"
+    if [ "$(cmd settings get "$1" "$2")" = "$3" ]; then
+        echo "OK      $1 $2"
+    else
+        echo "FAILED  $1 $2"
+        failed=$((failed + 1))
+    fi
+}
+
+# Apps you installed: match by keyword. Short words must be a whole part of
+# the package name, otherwise "gm" also matches com.bigmusic.player.
+words="zalo|facebook|messenger|google|gemini|telegram|instagram|discord|whatsapp|chrome|twitter|reddit|outlook|calendar|wallet|mbmobile"
+parts="zing|orca|gm|gsf|drive|photos|micts|ugc|tpb"
+
+# Apps that may be preinstalled: match by exact name.
+preinstalled="
+com.google.android.gms
+com.google.android.gsf
+com.google.android.gm
+com.google.android.calendar
+com.google.android.apps.docs
+com.google.android.apps.photos
+com.google.android.apps.messaging
+com.google.android.apps.walletnfcrel
+com.google.android.apps.bard
+com.android.chrome
+com.facebook.katana
+com.facebook.orca
+com.instagram.android
+com.whatsapp
+"
+
+echo "================="
+echo "App list"
+echo "================="
+
+all=$(pm list packages -e) && user=$(pm list packages -e -3)
+if [ $? -ne 0 ] || [ -z "$all" ]; then
+    echo "ERROR: cannot read the app list. Nothing was changed."
+    exit 1
+fi
+
+apps=$(
+    {
+        echo "$user" | sed 's/^package://' | grep -E "$words|(^|\.)($parts)(\.|\$)"
+        for app in $preinstalled; do
+            echo "$all" | grep -Fx "package:$app" | sed 's/^package://'
+        done
+    } | sort -u
+)
+
+semicolons=""
+commas=""
+for app in $apps; do
+    echo "$app"
+    semicolons="$semicolons$app;"
+    commas="$commas$app,"
 done
 
-echo $wlist
+if [ -z "$apps" ]; then
+    echo "ERROR: no matching apps found. Nothing was changed."
+    exit 1
+fi
 
-cmd settings delete system millet_white
-cmd settings delete system rt_pkg_white_list
-cmd settings delete global meeting_optimization_white_list_pkg_name
+echo
+if ! save_backup; then
+    echo "ERROR: cannot save a backup. Nothing was changed."
+    exit 1
+fi
+echo
 
-cmd settings put system millet_white $wlist
-cmd settings put system rt_pkg_white_list $wl2
-cmd settings put global meeting_optimization_white_list_pkg_name $wl2
+put system millet_white "$semicolons"
+put system rt_pkg_white_list "$commas"
+put global meeting_optimization_white_list_pkg_name "$commas"
 
-cmd settings put secure miui_optimization 0
-cmd settings put secure sync_on_wifi_only 0
-cmd settings put system background_power_saving_enable 0
-cmd settings put system deviceLevelList "v:1,c:3,g:3"
-cmd settings put system power_center_wakeup_notification -1
-cmd settings put system wakeup_for_keyguard_notification 1
-cmd settings put system vibrate_in_normal 1
-cmd settings put system vibrate_when_ringing 1
-cmd settings put global private_dns_specifier dns.adguard.com
+put secure miui_optimization 0
+put secure sync_on_wifi_only 0
+put system background_power_saving_enable 0
+put system deviceLevelList "v:1,c:3,g:3"
+put system power_center_wakeup_notification -1
+put system wakeup_for_keyguard_notification 1
+put system vibrate_in_normal 1
+put system vibrate_when_ringing 1
 
+# Still delayed? Remove the # below to turn off Doze (uses more battery).
 #dumpsys deviceidle disable
 
-am force-stop com.miui.powerkeeper
-pm clear com.miui.powerkeeper
+echo
+if [ "$failed" -gt 0 ]; then
+    echo "$failed setting(s) FAILED. PowerKeeper was not reset."
+    echo "Turn on 'USB debugging (Security settings)' in Developer options, then retry."
+    exit 1
+fi
 
-echo Finish!
-sleep 5
+# This also clears per-app battery settings, which restore.txt cannot bring back.
+am force-stop com.miui.powerkeeper
+if ! pm clear com.miui.powerkeeper; then
+    echo "Settings applied, but PowerKeeper could not be reset. Reboot the phone."
+    exit 1
+fi
+
+echo "Finish!"

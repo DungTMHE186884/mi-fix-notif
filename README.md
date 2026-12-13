@@ -1,31 +1,67 @@
 # mi-fix-notif
 
 ## 📌 Introduction
-This script is designed to **fix delayed or missing notifications** on Xiaomi devices running MIUI/HyperOS.  
-The main issue comes from **MIUI Optimization**, **PowerKeeper**, and Android’s **Doze Mode**, which aggressively restrict background activity and cause apps like messaging, email, or banking apps to miss push notifications.
+This script aims to **fix delayed or missing notifications** on Xiaomi devices running MIUI/HyperOS, where **MIUI Optimization**, **PowerKeeper** and Android's **Doze Mode** can restrict apps in the background.
 
 The script will:
-- Disable MIUI Optimization.
-- Optionally disable Android Doze Mode.
-- Add important apps to the **whitelist** so they are not killed in the background.
-- Reset PowerKeeper to apply changes immediately.
+- Back up the settings it changes.
+- Add messaging, email, banking and other selected apps to the background **whitelists**.
+- Disable MIUI Optimization and background power saving.
+- Adjust related sync, wake-up and vibration settings.
+- Reset PowerKeeper to apply the changes.
+
+> ⚠️ Resetting PowerKeeper may also clear the battery settings you chose for individual apps. These **cannot** be restored by `restore.cmd`.
 
 ---
 
 ## ⚙️ Requirements
-- Xiaomi/MIUI/HyperOS device with **USB Debugging** enabled.
-- A computer with **ADB** installed.
-- USB connection between phone and computer.
+- A Xiaomi device running MIUI/HyperOS.
+- **USB debugging** enabled in Developer options. If settings are reported as `FAILED`, also enable **USB debugging (Security settings)**.
+- A Windows computer with **ADB** installed and added to `PATH`.
+- A USB connection between the phone and the computer.
 
 ---
 
 ## 🛠 How to Use
-1. Clone or download the script to your computer.
-2. Connect your Xiaomi device via USB.
-3. Verify the connection:
+1. Clone or download this repository. Keep all files in the same folder.
+2. Connect **one** phone via USB and accept the USB debugging prompt.
+3. Check that the phone is listed as `device`:
    ```sh
    adb devices
-If your device appears, continue.
-4. Run the script:
-   ```sh
-   adb shell sh /path/to/fix-notification.sh
+   ```
+4. Run `fast-tweak.cmd`. Each setting is reported as `OK` or `FAILED`.
+
+### macOS / Linux
+```sh
+adb push 0.txt /data/local/tmp/0.txt
+adb shell sh /data/local/tmp/0.txt
+```
+
+---
+
+## ↩️ Restore
+Run `restore.cmd`, then reboot the phone. On macOS / Linux:
+```sh
+adb push restore.txt /data/local/tmp/restore.txt
+adb shell sh /data/local/tmp/restore.txt
+```
+
+The backup is stored on the phone at `/data/local/tmp/mi-fix-notif.backup`. It is created on the first run and kept until you restore.
+
+---
+
+## 🔧 Customize
+Edit `0.txt`, keeping **LF** line endings:
+- **Add an app you installed:** add a keyword to `words`, or a whole part of its package name to `parts`.
+- **Add a preinstalled app:** add its exact package name to `preinstalled`.
+- **Still delayed?** Remove the `#` before `dumpsys deviceidle disable` to turn off Doze. This uses more battery, and `restore.cmd` does not undo it. To turn Doze back on, run `adb shell dumpsys deviceidle enable`.
+
+---
+
+## 📁 Files
+| File | Purpose |
+|---|---|
+| `fast-tweak.cmd` | Runs `0.txt` on the phone from Windows |
+| `0.txt` | Backs up and changes the settings |
+| `restore.cmd` | Runs `restore.txt` on the phone from Windows |
+| `restore.txt` | Restores the backed-up settings |

@@ -1,0 +1,35 @@
+# Runs on the phone (see restore.cmd). Must keep LF line endings.
+# Puts back the settings saved by 0.txt before its first run.
+
+backup="${MI_FIX_DIR:-/data/local/tmp}/mi-fix-notif.backup"
+failed=0
+
+if [ ! -f "$backup" ]; then
+    echo "ERROR: no backup found at $backup"
+    exit 1
+fi
+
+# </dev/null stops the settings command from eating the rest of the backup.
+while read -r space key value; do
+    if [ "$value" = "null" ]; then
+        cmd settings delete "$space" "$key" </dev/null >/dev/null
+    else
+        cmd settings put "$space" "$key" "$value" </dev/null
+    fi
+    if [ "$(cmd settings get "$space" "$key" </dev/null)" = "$value" ]; then
+        echo "OK      $space $key"
+    else
+        echo "FAILED  $space $key"
+        failed=$((failed + 1))
+    fi
+done <"$backup"
+
+echo
+if [ "$failed" -gt 0 ]; then
+    echo "$failed setting(s) FAILED. The backup was kept, so you can retry."
+    exit 1
+fi
+
+rm -f "$backup"
+am force-stop com.miui.powerkeeper
+echo "Restored. Reboot the phone to apply everything."
