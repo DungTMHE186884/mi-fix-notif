@@ -8,7 +8,6 @@ failed=0
 keys="
 system millet_white
 system rt_pkg_white_list
-global meeting_optimization_white_list_pkg_name
 secure miui_optimization
 secure sync_on_wifi_only
 system background_power_saving_enable
@@ -111,7 +110,6 @@ echo
 
 put system millet_white "$semicolons"
 put system rt_pkg_white_list "$commas"
-put global meeting_optimization_white_list_pkg_name "$commas"
 
 put secure miui_optimization 0
 put secure sync_on_wifi_only 0
@@ -128,7 +126,8 @@ put system vibrate_when_ringing 1
 echo
 if [ "$failed" -gt 0 ]; then
     echo "$failed setting(s) FAILED. PowerKeeper was not reset."
-    echo "Turn on 'USB debugging (Security settings)' in Developer options, then retry."
+    echo "Turn on 'USB debugging (Security settings)' in Developer options,"
+    echo "REBOOT the phone, then retry."
     exit 1
 fi
 

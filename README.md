@@ -16,7 +16,7 @@ The script will:
 
 ## ⚙️ Requirements
 - A Xiaomi device running MIUI/HyperOS.
-- **USB debugging** enabled in Developer options. If settings are reported as `FAILED`, also enable **USB debugging (Security settings)**.
+- **USB debugging** enabled in Developer options. If settings are reported as `FAILED`, also enable **USB debugging (Security settings)**, then **reboot the phone** and try again. Some HyperOS versions may still block these changes.
 - A Windows computer with **ADB** installed and added to `PATH`.
 - A USB connection between the phone and the computer.
 
