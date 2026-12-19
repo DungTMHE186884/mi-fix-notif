@@ -1,0 +1,57 @@
+# Runs on the phone (see keep-gms.cmd). Must keep LF line endings.
+# Usage: sh gms.txt add|remove
+#
+# HyperOS freezes apps in the background and cuts their network. It skips the
+# apps listed in MILLET_NO_RESTRICT_APP, which the Settings app fills from the
+# "No restrictions" battery choice. Google Play Services, which delivers push
+# notifications for most apps, has no such choice on some ROMs, so add it here.
+# PowerKeeper rewrites this list whenever an app's battery setting changes,
+# so run this again after changing one.
+
+key=MILLET_NO_RESTRICT_APP
+gms=com.google.android.gms
+
+current=$(cmd settings get system "$key")
+if [ "$current" = "null" ] || [ -z "$current" ]; then
+    echo "SKIPPED $key does not exist on this phone (only on HyperOS)."
+    exit 0
+fi
+
+# The list looks like "a, b, c". Rebuild it without Google Play Services.
+others=""
+old_ifs=$IFS
+IFS=","
+for app in $current; do
+    app=${app# }
+    [ "$app" = "$gms" ] || others="${others:+$others, }$app"
+done
+IFS=$old_ifs
+
+case "$1" in
+add)
+    if [ "$others" != "$current" ]; then
+        echo "OK      Google Play Services is already in $key"
+        exit 0
+    fi
+    new="${current}, $gms"
+    ;;
+remove)
+    if [ "$others" = "$current" ]; then
+        echo "OK      Google Play Services is not in $key"
+        exit 0
+    fi
+    new=$others
+    ;;
+*)
+    echo "Usage: sh gms.txt add|remove"
+    exit 1
+    ;;
+esac
+
+cmd settings put system "$key" "$new"
+if [ "$(cmd settings get system "$key")" = "$new" ]; then
+    echo "OK      $1 Google Play Services in $key"
+else
+    echo "FAILED  $1 Google Play Services in $key"
+    exit 1
+fi

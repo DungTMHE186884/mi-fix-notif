@@ -13,14 +13,14 @@ if errorlevel 1 (
     goto fail
 )
 
-echo This resets PowerKeeper, including battery settings you chose per app.
-echo Those cannot be restored. Press Ctrl+C to cancel.
-pause
-
 adb push "%~dp00.txt" /data/local/tmp/0.txt
+if errorlevel 1 goto fail
+adb push "%~dp0gms.txt" /data/local/tmp/gms.txt
 if errorlevel 1 goto fail
 
 adb shell sh /data/local/tmp/0.txt
+if errorlevel 1 goto fail
+adb shell sh /data/local/tmp/gms.txt add
 if errorlevel 1 goto fail
 
 pause

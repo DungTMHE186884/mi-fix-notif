@@ -125,17 +125,13 @@ put system vibrate_when_ringing 1
 
 echo
 if [ "$failed" -gt 0 ]; then
-    echo "$failed setting(s) FAILED. PowerKeeper was not reset."
+    echo "$failed setting(s) FAILED."
     echo "Turn on 'USB debugging (Security settings)' in Developer options,"
     echo "REBOOT the phone, then retry."
     exit 1
 fi
 
-# This also clears per-app battery settings, which restore.txt cannot bring back.
-am force-stop com.miui.powerkeeper
-if ! pm clear com.miui.powerkeeper; then
-    echo "Settings applied, but PowerKeeper could not be reset. Reboot the phone."
-    exit 1
-fi
+# Do not clear PowerKeeper's data: that also drops the apps set to
+# "No restrictions", so HyperOS starts freezing them in the background.
 
-echo "Finish!"
+echo "Finish! Reboot the phone to apply everything."

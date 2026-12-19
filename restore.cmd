@@ -15,7 +15,11 @@ if errorlevel 1 (
 
 adb push "%~dp0restore.txt" /data/local/tmp/restore.txt
 if errorlevel 1 goto fail
+adb push "%~dp0gms.txt" /data/local/tmp/gms.txt
+if errorlevel 1 goto fail
 
+adb shell sh /data/local/tmp/gms.txt remove
+if errorlevel 1 goto fail
 adb shell sh /data/local/tmp/restore.txt
 if errorlevel 1 goto fail
 

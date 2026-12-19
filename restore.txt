@@ -31,5 +31,4 @@ if [ "$failed" -gt 0 ]; then
 fi
 
 rm -f "$backup"
-am force-stop com.miui.powerkeeper
 echo "Restored. Reboot the phone to apply everything."
