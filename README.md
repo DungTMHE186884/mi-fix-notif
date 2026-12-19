@@ -43,8 +43,23 @@ adb shell sh /data/local/tmp/gms.txt add
 
 ---
 
-## 🔁 After changing an app's battery setting
-Whenever you change **any** app's battery setting, HyperOS rewrites the freezer list and **drops Google Play Services** from it. Run `keep-gms.cmd` again afterwards (on macOS / Linux: `adb shell sh /data/local/tmp/gms.txt add`), then open the app you changed.
+## 🔁 Check and fix
+Run `keep-gms.cmd` when notifications seem late, after rebooting, and after changing **any** app's battery setting. It:
+1. Adds **Google Play Services** back to the freezer list. HyperOS drops it whenever an app's battery setting changes.
+2. Checks whether Google Play Services is connected to the push server.
+3. For each app in the `watch` list in `check.txt`, reports whether it is **force-stopped**, may be **frozen in the background**, has **Autostart** off, or has **notifications** off, and what to do.
+
+The check changes nothing. To check other apps, add their package names to `watch` in `check.txt`.
+
+On macOS / Linux:
+```sh
+adb push gms.txt /data/local/tmp/gms.txt
+adb push check.txt /data/local/tmp/check.txt
+adb shell sh /data/local/tmp/gms.txt add
+adb shell sh /data/local/tmp/check.txt
+```
+
+**For more stable notifications**, also lock the apps in **Recents** (long-press the app's card, then tap the lock), so clearing Recents does not close them.
 
 ---
 
@@ -62,8 +77,8 @@ The backup is stored on the phone at `/data/local/tmp/mi-fix-notif.backup`. It i
 ---
 
 ## 🔍 Troubleshooting
-- **Still no notifications from one app:** make sure it is set to **No restrictions**, that you opened it after changing that setting, and that you did not swipe it away in Recents.
-- **Testing with Telegram:** Telegram may not send notifications to your phone while you are using Telegram on a computer. Ask someone else to message you, with the computer app closed.
+- **Still no notifications from one app:** run `keep-gms.cmd` and follow the lines marked with `!`. Also make sure you did not swipe the app away in Recents.
+- **Testing with Telegram or Zalo:** they may not send notifications to your phone while their computer app is running. Ask someone else to message you, with the computer app fully closed.
 - **Older versions of this script** reset PowerKeeper (`pm clear com.miui.powerkeeper`). That erased the apps set to **No restrictions** from the freezer list, even though Settings still shows them as unrestricted. To fix this, change each app's battery setting to another option and back to **No restrictions**, then run `keep-gms.cmd`.
 
 ---
@@ -82,6 +97,7 @@ Edit `0.txt`, keeping **LF** line endings:
 | `fast-tweak.cmd` | Runs `0.txt` and `gms.txt add` on the phone from Windows |
 | `0.txt` | Backs up and changes the settings |
 | `gms.txt` | Adds or removes Google Play Services in the HyperOS freezer list |
-| `keep-gms.cmd` | Runs `gms.txt add`; use after changing an app's battery setting |
+| `keep-gms.cmd` | Runs `gms.txt add` and `check.txt`; use when notifications seem late |
+| `check.txt` | Reports why watched apps may miss notifications; changes nothing |
 | `restore.cmd` | Runs `gms.txt remove` and `restore.txt` from Windows |
 | `restore.txt` | Restores the backed-up settings |

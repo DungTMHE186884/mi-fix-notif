@@ -1,0 +1,88 @@
+# Runs on the phone (see keep-gms.cmd). Must keep LF line endings.
+# Reports why an app may miss notifications. Changes nothing.
+
+# Apps to check, if installed. Add the package names of apps you need
+# notifications from (Settings > Apps > the app shows it on some ROMs).
+watch="
+com.zing.zalo
+org.telegram.messenger
+com.facebook.orca
+com.whatsapp
+com.google.android.gm
+com.microsoft.office.outlook
+com.discord
+com.mbmobile
+com.tpb.mb.gprsandroid
+vn.com.vng.zalopay
+com.mservice.momotransfer
+com.VCB
+"
+
+gms=com.google.android.gms
+list=$(cmd settings get system MILLET_NO_RESTRICT_APP)
+problems=0
+
+# True if $1 is in the HyperOS list of apps the freezer skips.
+unfrozen() {
+    case ", $list," in *", $1,"*) return 0;; esac
+    return 1
+}
+
+warn() {
+    echo "  ! $1"
+    problems=$((problems + 1))
+}
+
+echo "================="
+echo "Notification check"
+echo "================="
+
+echo "Google Play Services (delivers push notifications for most apps)"
+if [ "$list" = "null" ] || [ -z "$list" ]; then
+    echo "  - No HyperOS freezer list on this phone; skipped."
+    list=""
+elif unfrozen "$gms"; then
+    echo "  OK not frozen in the background"
+else
+    warn "may be frozen in the background: run keep-gms.cmd"
+fi
+
+# A push connection is a TCP socket to port 5228 (146C) in state 01 (open).
+uid=$(pm list packages -U "$gms" | grep -F "package:$gms " | sed 's/.*uid://')
+if [ -n "$uid" ] && cat /proc/net/tcp /proc/net/tcp6 2>/dev/null |
+    awk -v uid="$uid" '$3 ~ /:146C$/ && $4 == "01" && $8 == uid { found = 1 } END { exit !found }'; then
+    echo "  OK connected to the push server"
+else
+    warn "not connected to the push server: check the internet connection"
+fi
+
+for app in $watch; do
+    info=$(dumpsys package "$app" 2>/dev/null)
+    case "$info" in *"Package [$app]"*) ;; *) continue;; esac
+
+    echo
+    echo "$app"
+    ok=1
+    case "$info" in *"stopped=true"*)
+        warn "force-stopped: open the app once"; ok=0;;
+    esac
+    if [ -n "$list" ] && ! unfrozen "$app"; then
+        warn "may be frozen in the background: set Battery saver to No restrictions, then open the app"
+        ok=0
+    fi
+    case "$(appops get "$app" 10008 2>/dev/null)" in *": ignore"*|*": deny"*)
+        warn "Autostart is off: turn it on in the app's settings"; ok=0;;
+    esac
+    case "$(appops get "$app" POST_NOTIFICATION 2>/dev/null)" in *": ignore"*|*": deny"*)
+        warn "notifications are turned off"; ok=0;;
+    esac
+    [ "$ok" = 1 ] && echo "  OK"
+done
+
+echo
+if [ "$problems" -gt 0 ]; then
+    echo "$problems problem(s) found. See the lines marked with !"
+else
+    echo "No problems found."
+fi
+echo "Also lock these apps in Recents so clearing Recents does not close them."

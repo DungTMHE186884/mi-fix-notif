@@ -13,13 +13,18 @@ if errorlevel 1 (
     goto fail
 )
 
-rem Run after changing any app's battery setting: HyperOS then drops
-rem Google Play Services from the list of apps it does not freeze.
+rem Run when notifications seem late, and after changing any app's battery
+rem setting: HyperOS then drops Google Play Services from the list of apps
+rem it does not freeze.
 adb push "%~dp0gms.txt" /data/local/tmp/gms.txt
+if errorlevel 1 goto fail
+adb push "%~dp0check.txt" /data/local/tmp/check.txt
 if errorlevel 1 goto fail
 
 adb shell sh /data/local/tmp/gms.txt add
 if errorlevel 1 goto fail
+echo.
+adb shell sh /data/local/tmp/check.txt
 
 pause
 exit /b 0
